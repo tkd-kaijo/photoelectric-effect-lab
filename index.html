@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>光電効果 実験室</title>
+  <style>
+    :root {
+      --paper: #f4f0e7;
+      --paper-deep: #e8e0d2;
+      --ink: #19313b;
+      --muted: #65757a;
+      --line: #c7cec9;
+      --white: #fffdfa;
+      --teal: #147972;
+      --teal-dark: #0b5753;
+      --orange: #e7653c;
+      --yellow: #f2c756;
+      --blue: #3f72d8;
+      --shadow: 0 12px 32px rgba(25,49,59,.10);
+      --sans: "Hiragino Sans", "Yu Gothic", YuGothic, system-ui, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--paper); }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% -12%, rgba(255,255,255,.98), transparent 34rem),
+        linear-gradient(rgba(25,49,59,.035) 1px, transparent 1px),
+        var(--paper);
+      background-size: auto, 100% 32px, auto;
+      font-family: var(--sans);
+    }
+
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .app { width: min(1480px, 100%); margin: 0 auto; padding: 18px clamp(16px, 3vw, 46px) 42px; }
+
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.48fr) minmax(460px, .92fr); gap: 18px; align-items: start; }
+    .panel { background: rgba(255,253,250,.88); border: 1px solid var(--line); box-shadow: var(--shadow); }
+    .apparatus { position: relative; overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 15px 18px 12px; border-bottom: 1px solid var(--line); }
+    .panel-head h2, .chart-title h2 { margin: 0; font-size: 1.02rem; letter-spacing: .02em; }
+    .status { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 4px rgba(231,101,60,.14); }
+    .scene-wrap { position: relative; width: 100%; }
+    #scene { display: block; width: 100%; height: auto; aspect-ratio: 920 / 580; pointer-events: none; }
+
+    .control-block { min-width: 0; }
+    .control-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; font-weight: 700; font-size: .88rem; }
+    .readout { color: var(--teal); font: 700 1rem/1 var(--mono); }
+    select { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 0; background: var(--white); color: var(--ink); }
+    input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; }
+    .range-ends { display: flex; justify-content: space-between; color: var(--muted); font: 500 .69rem/1 var(--mono); }
+    .spectrum-track { position: relative; height: 12px; margin: 9px 0 7px; border: 1px solid rgba(25,49,59,.18); background: linear-gradient(90deg,#3b4144 0%,#3b4144 37.32%,#7139a8 37.33%,#423fc1 45.33%,#178fe1 52%,#25b97f 54.67%,#d5d63c 64%,#ee8c2f 72.67%,#c93536 86.67%,#762d31 100%); }
+    .spectrum-track::after { content: ""; position: absolute; left: 37.33%; top: -2px; bottom: -2px; width: 1px; background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(25,49,59,.35); }
+    .scene-control { position: absolute; z-index: 3; padding: 9px 10px; color: var(--ink); background: rgba(255,253,250,.94); border: 1px solid var(--line); box-shadow: 0 5px 14px rgba(25,49,59,.12); }
+    .material-control { left: .87%; top: 28.62%; width: 13.05%; }
+    .voltage-control { left: 35.87%; top: 77.24%; width: 28.26%; }
+    .light-control { left: 51.63%; top: 0; width: 32.61%; }
+    .scene-control .control-label { margin-bottom: 5px; font-size: 13px; }
+    .scene-control .readout { font-size: 13px; }
+    .scene-control select { min-height: 32px; padding: 0 5px; font-size: 12px; }
+    .scene-control input[type="range"] { display: block; margin: 2px 0; }
+    .scene-control .range-ends { font-size: 9px; }
+    .scene-control .spectrum-track { height: 7px; margin: 4px 0 9px; }
+    .scene-control .brightness-row { margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+    .editable-readout { display: inline-flex; align-items: center; gap: 3px; color: var(--teal); font: 700 13px/1 var(--mono); }
+    .editable-readout input { width: 62px; min-width: 0; padding: 2px 3px; border: 1px solid var(--line); background: var(--white); color: var(--teal); text-align: right; font: inherit; }
+    .editable-readout.wavelength-number input { width: 54px; }
+    .material-control .control-label { display: block; line-height: 1.35; }
+    .material-control .readout { display: block; margin-top: 2px; }
+    .apparatus-metrics { padding: 0 14px 14px; }
+    .value-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+    .value-card { min-width: 0; padding: 12px; background: var(--paper-deep); border-top: 3px solid var(--teal); }
+    .value-card span { display: block; color: var(--muted); font-size: .72rem; font-weight: 700; }
+    .value-card strong { display: block; margin-top: 5px; font: 700 1.02rem/1.2 var(--mono); white-space: nowrap; }
+
+    .charts { display: grid; grid-template-columns: 1fr; gap: 18px; margin: 0; }
+    .chart-panel { min-width: 0; padding-bottom: 14px; }
+    .chart-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px 8px; }
+    .measurement-state { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+    .measurement-state.live { color: var(--orange); }
+    .measurement-state.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+    .canvas-wrap { position: relative; height: 250px; margin: 0 10px; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .chart-toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; }
+    .btn { min-height: 38px; padding: 0 14px; border: 1px solid var(--ink); background: transparent; font-weight: 700; cursor: pointer; transition: transform .12s, background .12s, color .12s; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-start { border-color: var(--teal); background: var(--teal); color: white; }
+    .btn-stop:disabled, .btn-start:disabled { opacity: .38; cursor: not-allowed; transform: none; }
+    .btn-clear { margin-left: auto; border-color: var(--line); color: var(--muted); }
+    .run-legend { min-height: 22px; padding: 5px 16px 0; display: flex; flex-wrap: wrap; gap: 13px; color: var(--muted); font-size: .69rem; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+      .charts { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+      .charts { grid-template-columns: 1fr; }
+      .value-grid { grid-template-columns: 1fr 1fr; }
+      .canvas-wrap { height: 275px; }
+    }
+    @media (max-width: 430px) {
+      .app { padding-inline: 10px; }
+      .panel-head { padding-inline: 12px; }
+      .chart-title { align-items: flex-start; flex-direction: column; }
+      .btn { flex: 1 1 42%; padding-inline: 9px; }
+      .btn-clear { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="workspace" aria-label="光電効果の実験装置と測定グラフ">
+      <div class="panel apparatus">
+        <div class="panel-head">
+          <h2>光電効果の実験</h2>
+          <div class="status"><span class="status-dot"></span><span id="emissionStatus">光電子を放出中</span></div>
+        </div>
+        <div class="scene-wrap">
+        <svg id="scene" viewBox="0 0 920 580" role="img" aria-label="左側の金属板に光を当て、右側の集電極との間に電圧をかける装置">
+          <defs>
+            <linearGradient id="tubeGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".84"/><stop offset="1" stop-color="#c7e1df" stop-opacity=".26"/></linearGradient>
+            <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f7780"/><stop offset=".45" stop-color="#e9edf0"/><stop offset="1" stop-color="#747b82"/></linearGradient>
+            <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <clipPath id="tubeClip"><rect x="130" y="114" width="660" height="218" rx="106"/></clipPath>
+          </defs>
+          <rect x="129" y="113" width="662" height="220" rx="108" fill="url(#tubeGlass)" stroke="#5d7479" stroke-width="3"/>
+          <path d="M170 133 Q145 222 170 312" fill="none" stroke="#fff" stroke-width="7" opacity=".7"/>
+          <path d="M750 133 Q775 222 750 312" fill="none" stroke="#fff" stroke-width="5" opacity=".55"/>
+
+          <image id="lamp" href="bousai_kaichudentou.png" x="260" y="-20" width="180" height="145" transform="rotate(-90 350 52.5)" preserveAspectRatio="xMidYMid meet"/>
+          <polygon id="lightBeam" points="326,108 228,158 228,287" fill="#7e44ff" opacity=".22" clip-path="url(#tubeClip)"/>
+          <g opacity=".6" stroke="#fff" stroke-width="2" clip-path="url(#tubeClip)">
+            <path id="wave1" d="M185 108 q18 -13 36 0 t36 0 t36 0 t36 0" fill="none"/>
+            <path id="wave2" d="M168 139 q18 -13 36 0 t36 0 t36 0 t36 0" fill="none"/>
+          </g>
+
+          <g aria-label="光電面">
+            <rect x="204" y="154" width="24" height="137" rx="7" fill="url(#metal)" stroke="#4c5c61"/>
+            <rect id="materialStrip" x="225" y="158" width="10" height="129" fill="#879aa2"/>
+          </g>
+          <g aria-label="集電極">
+            <rect x="690" y="154" width="24" height="137" rx="7" fill="url(#metal)" stroke="#4c5c61"/>
+          </g>
+
+          <g id="electrons" clip-path="url(#tubeClip)"></g>
+          <g id="electricArrow">
+            <line x1="285" y1="354" x2="635" y2="354" stroke="#147972" stroke-width="3"/>
+            <path id="arrowHead" d="M635 354 l-13 -7 v14 z" fill="#147972"/>
+          </g>
+
+          <path d="M216 291 V406 H380" fill="none" stroke="#b58b2e" stroke-width="8" stroke-linecap="round"/>
+          <path d="M542 406 H702 V291" fill="none" stroke="#b58b2e" stroke-width="8" stroke-linecap="round"/>
+          <g id="battery" transform="translate(380 374)">
+            <line x1="0" y1="32" x2="45" y2="32" stroke="#19313b" stroke-width="5"/>
+            <line id="batteryLeftPlate" x1="45" y1="20" x2="45" y2="44" stroke="#19313b" stroke-width="5"/>
+            <line id="batteryRightPlate" x1="78" y1="10" x2="78" y2="54" stroke="#19313b" stroke-width="5"/>
+            <line x1="78" y1="32" x2="162" y2="32" stroke="#19313b" stroke-width="5"/>
+            <text id="batteryMinus" x="28" y="13" text-anchor="middle" fill="#3f72d8" font-size="20" font-weight="700">−</text>
+            <text id="batteryPlus" x="99" y="13" text-anchor="middle" fill="#e7653c" font-size="20" font-weight="700">＋</text>
+          </g>
+          <g transform="translate(738 374)">
+            <rect width="150" height="56" fill="#19313b"/>
+            <text x="13" y="19" fill="#a9bec2" font-size="11" font-family="sans-serif">電流</text>
+            <text id="meterValue" x="137" y="44" text-anchor="end" fill="#f2c756" font-size="24" font-family="monospace" font-weight="700">0.00 µA</text>
+          </g>
+
+        </svg>
+
+        <div class="scene-control material-control control-block">
+          <label class="control-label" for="material">極板の金属 <span class="readout" id="workFunction">W = 2.28 eV</span></label>
+          <select id="material">
+            <option value="Na" selected>Na（ナトリウム）</option>
+            <option value="Cs">Cs（セシウム）</option>
+            <option value="K">K（カリウム）</option>
+            <option value="Ca">Ca（カルシウム）</option>
+            <option value="Zn">Zn（亜鉛）</option>
+            <option value="Cu">Cu（銅）</option>
+            <option value="Pt">Pt（白金）</option>
+          </select>
+        </div>
+
+        <div class="scene-control voltage-control control-block">
+          <label class="control-label" for="voltage">極板間電圧 <span class="editable-readout"><input id="voltageNumber" type="number" min="-8" max="8" step="0.01" value="3.00" aria-label="極板間電圧の数値入力"><span>V</span></span></label>
+          <input id="voltage" type="range" min="-8" max="8" step="0.01" value="3" list="voltageTicks" aria-describedby="voltageHint">
+          <datalist id="voltageTicks"><option value="0"></option></datalist>
+          <div class="range-ends"><span>−8.00 V</span><span id="voltageHint">0 V</span><span>+8.00 V</span></div>
+        </div>
+
+        <div class="scene-control light-control control-block">
+          <div class="brightness-row">
+            <label class="control-label" for="brightness">光の強さ <span class="readout"><span id="brightnessReadout">0</span> %</span></label>
+            <input id="brightness" type="range" min="0" max="100" step="1" value="0">
+            <div class="range-ends"><span>0</span><span>100</span></div>
+          </div>
+          <label class="control-label" for="wavelength">光の波長 <span class="editable-readout wavelength-number"><input id="wavelengthNumber" type="number" min="100" max="850" step="1" value="400" aria-label="光の波長の数値入力"><span>nm</span></span></label>
+          <div class="spectrum-track" aria-hidden="true"></div>
+          <input id="wavelength" type="range" min="100" max="850" step="1" value="400">
+          <div class="range-ends"><span>100 nm・紫外</span><span>850 nm・赤外</span></div>
+        </div>
+        </div>
+        <div class="apparatus-metrics">
+        <div class="value-grid" aria-live="polite">
+          <div class="value-card"><span>光の振動数 ν</span><strong id="frequencyValue">7.49 × 10¹⁴ Hz</strong></div>
+          <div class="value-card"><span>光子のエネルギー hν</span><strong id="photonEnergy">3.10 eV</strong></div>
+          <div class="value-card"><span>光電子の最大運動エネルギー</span><strong id="kineticEnergy">0.82 eV</strong></div>
+          <div class="value-card"><span>電流</span><strong id="currentValue">3.36 µA</strong></div>
+        </div>
+        </div>
+      </div>
+
+      <section class="charts" aria-label="測定グラフ">
+      <article class="panel chart-panel">
+        <div class="chart-title">
+          <h2>電流 − 電圧</h2>
+          <span class="measurement-state" id="ivState">待機中</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="ivChart" aria-label="縦軸が電流、横軸が極板間電圧のグラフ"></canvas></div>
+        <div class="chart-toolbar">
+          <button class="btn btn-start" data-action="start" data-chart="iv">測定開始</button>
+          <button class="btn btn-stop" data-action="stop" data-chart="iv" disabled>測定終了</button>
+          <button class="btn btn-clear" data-action="clear" data-chart="iv">データ消去</button>
+        </div>
+        <div class="run-legend" id="ivLegend"></div>
+      </article>
+
+      <article class="panel chart-panel">
+        <div class="chart-title">
+          <h2>最大運動エネルギー − 振動数</h2>
+          <span class="measurement-state" id="keState">待機中</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="keChart" aria-label="縦軸が電子の最大運動エネルギー、横軸が光の振動数のグラフ"></canvas></div>
+        <div class="chart-toolbar">
+          <button class="btn btn-start" data-action="start" data-chart="ke">測定開始</button>
+          <button class="btn btn-stop" data-action="stop" data-chart="ke" disabled>測定終了</button>
+          <button class="btn btn-clear" data-action="clear" data-chart="ke">データ消去</button>
+        </div>
+        <div class="run-legend" id="keLegend"></div>
+      </article>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const materials = {
+        Na: { name: "ナトリウム", work: 2.28, color: "#a8afb4" },
+        Cs: { name: "セシウム", work: 2.14, color: "#c7a968" },
+        K:  { name: "カリウム", work: 2.30, color: "#b7a0b4" },
+        Ca: { name: "カルシウム", work: 2.90, color: "#aeb9bd" },
+        Zn: { name: "亜鉛", work: 4.30, color: "#8fa1a7" },
+        Cu: { name: "銅", work: 4.70, color: "#c8784f" },
+        Pt: { name: "白金", work: 6.35, color: "#d1d3d2" }
+      };
+      const runColors = ["#e7653c", "#147972", "#3f72d8", "#9a56b5", "#d39b20", "#d44e7a", "#356f46"];
+      const state = {
+        material: "Na",
+        voltage: 3,
+        wavelength: 400,
+        brightness: 0,
+        measurements: {
+          iv: { active: false, runs: [], current: null },
+          ke: { active: false, runs: [], current: null }
+        }
+      };
+
+      const el = id => document.getElementById(id);
+      const materialInput = el("material");
+      const voltageInput = el("voltage");
+      const voltageNumberInput = el("voltageNumber");
+      const wavelengthInput = el("wavelength");
+      const wavelengthNumberInput = el("wavelengthNumber");
+      const brightnessInput = el("brightness");
+      const scene = el("scene");
+      const electronsGroup = el("electrons");
+      let particles = [];
+      let lastFrame = performance.now();
+      let spawnAccumulator = 0;
+
+      function resetParticles() {
+        electronsGroup.replaceChildren();
+        particles = [];
+        spawnAccumulator = 0;
+      }
+
+      function collectionFraction(voltage, maxKinetic) {
+        if (maxKinetic <= 0) return 0;
+        const samples = 1200;
+        const plateDistance = 450;
+        let collected = 0;
+        for (let i = 0; i < samples; i++) {
+          const energy = maxKinetic * (i + 0.5) / samples;
+          const directionCosine = 0.65 + 0.35 * ((i * 0.61803398875) % 1);
+          const startY = 174 + 96 * ((i * 0.754877666) % 1);
+          const verticalSign = i % 2 ? 1 : -1;
+          const longitudinalEnergy = energy * directionCosine * directionCosine;
+          const finalLongitudinalEnergy = longitudinalEnergy + voltage;
+          if (finalLongitudinalEnergy <= 0) continue;
+
+          const initialVelocityX = Math.sqrt(longitudinalEnergy);
+          const acceleration = voltage / (2 * plateDistance);
+          const flightTime = Math.abs(acceleration) < 1e-10
+            ? plateDistance / initialVelocityX
+            : (-initialVelocityX + Math.sqrt(finalLongitudinalEnergy)) / acceleration;
+          const velocityY = verticalSign * Math.sqrt(energy * (1 - directionCosine * directionCosine)) * 0.18;
+          const arrivalY = startY + velocityY * flightTime;
+          if (arrivalY >= 154 && arrivalY <= 291) collected += 1;
+        }
+        return collected / samples;
+      }
+
+      function physics() {
+        const work = materials[state.material].work;
+        const frequency = 299792458 / (state.wavelength * 1e-9);
+        const photonEnergy = 1239.841984 / state.wavelength;
+        const kinetic = Math.max(0, photonEnergy - work);
+        const stopping = kinetic;
+        const saturation = kinetic > 0 ? 8 * (1 - Math.exp(-kinetic / 1.45)) * state.brightness / 100 : 0;
+        let current = 0;
+        if (kinetic > 0 && saturation > 0) current = saturation * collectionFraction(state.voltage, stopping);
+        return { work, frequency, photonEnergy, kinetic, stopping, saturation, current };
+      }
+
+      function wavelengthColor(nm) {
+        if (nm < 380) return "#7850f0";
+        if (nm > 750) return "#8a3434";
+        const stops = [[380,[105,58,210]],[440,[55,70,220]],[490,[15,151,225]],[510,[27,187,142]],[580,[224,205,43]],[645,[238,100,42]],[750,[177,38,42]]];
+        for (let i = 0; i < stops.length - 1; i++) {
+          if (nm <= stops[i+1][0]) {
+            const a = stops[i], b = stops[i+1], t = (nm-a[0])/(b[0]-a[0]);
+            const rgb = a[1].map((v,j) => Math.round(v+(b[1][j]-v)*t));
+            return `rgb(${rgb.join(",")})`;
+          }
+        }
+        return "#b1262a";
+      }
+
+      function superscriptExponent(value) {
+        const exponent = Math.floor(Math.log10(value));
+        const mantissa = value / Math.pow(10, exponent);
+        const supers = {"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻"};
+        return `${mantissa.toFixed(2)} × 10${String(exponent).split("").map(c => supers[c]).join("")} Hz`;
+      }
+
+      function updateBattery() {
+        const positive = state.voltage >= 0;
+        const leftX = positive ? 28 : 99;
+        const rightX = positive ? 99 : 28;
+        el("batteryMinus").setAttribute("x", leftX);
+        el("batteryPlus").setAttribute("x", rightX);
+        [["batteryLeftPlate", positive ? 20 : 10, positive ? 44 : 54], ["batteryRightPlate", positive ? 10 : 20, positive ? 54 : 44]].forEach(([id,y1,y2]) => {
+          el(id).setAttribute("y1", y1);
+          el(id).setAttribute("y2", y2);
+        });
+        const arrow = el("electricArrow");
+        if (Math.abs(state.voltage) < .005) {
+          arrow.style.opacity = "0";
+        } else {
+          arrow.style.opacity = "1";
+          const reverse = state.voltage < 0;
+          arrow.setAttribute("transform", reverse ? "rotate(180 460 354)" : "");
+        }
+      }
+
+      function updateUI(record = true) {
+        const p = physics();
+        const lightColor = wavelengthColor(state.wavelength);
+        voltageInput.value = String(state.voltage);
+        voltageNumberInput.value = state.voltage.toFixed(2);
+        wavelengthInput.value = String(state.wavelength);
+        wavelengthNumberInput.value = String(state.wavelength);
+        brightnessInput.value = String(state.brightness);
+        el("brightnessReadout").textContent = String(state.brightness);
+        el("workFunction").textContent = `W = ${p.work.toFixed(2)} eV`;
+        el("frequencyValue").textContent = superscriptExponent(p.frequency);
+        el("photonEnergy").textContent = `${p.photonEnergy.toFixed(2)} eV`;
+        el("kineticEnergy").textContent = `${p.kinetic.toFixed(2)} eV`;
+        el("currentValue").textContent = `${p.current.toFixed(2)} µA`;
+        el("meterValue").textContent = `${p.current.toFixed(2)} µA`;
+        el("materialStrip").setAttribute("fill", materials[state.material].color);
+        el("lightBeam").setAttribute("fill", lightColor);
+        const beamOpacity = (state.wavelength > 750 ? .12 : state.wavelength < 380 ? .20 : .26) * state.brightness / 100;
+        el("lightBeam").setAttribute("opacity", beamOpacity.toFixed(3));
+        const sourceOn = state.brightness > 0;
+        el("emissionStatus").textContent = !sourceOn ? "光源は消灯中" : p.kinetic > 0 ? (p.current > .01 ? "光電子を検出中" : "光電子は放出・逆走中") : "光電子は放出されません";
+        el("emissionStatus").previousElementSibling.style.background = sourceOn && p.kinetic > 0 ? "#e7653c" : "#899397";
+        updateBattery();
+        if (record) recordActivePoint(p);
+        drawAllCharts();
+      }
+
+      function recordActivePoint(p = physics()) {
+        const iv = state.measurements.iv;
+        const ke = state.measurements.ke;
+        if (iv.active && iv.current) addUnique(iv.current.points, { x: state.voltage, y: p.current });
+        if (ke.active && ke.current) addUnique(ke.current.points, { x: p.frequency / 1e15, y: p.kinetic });
+      }
+
+      function addUnique(points, point) {
+        const previous = points[points.length - 1];
+        if (!previous || Math.abs(previous.x - point.x) > 1e-8 || Math.abs(previous.y - point.y) > 1e-8) points.push(point);
+      }
+
+      materialInput.addEventListener("change", event => { state.material = event.target.value; resetParticles(); updateUI(); });
+      voltageInput.addEventListener("input", event => {
+        const raw = Number(event.target.value);
+        state.voltage = Math.abs(raw) <= 0.15 ? 0 : raw;
+        updateUI();
+      });
+      voltageNumberInput.addEventListener("input", event => {
+        if (event.target.value === "") return;
+        state.voltage = Math.max(-8, Math.min(8, Number(event.target.value)));
+        updateUI();
+      });
+      wavelengthInput.addEventListener("input", event => {
+        state.wavelength = Number(event.target.value);
+        resetParticles();
+        updateUI();
+      });
+      wavelengthNumberInput.addEventListener("input", event => {
+        if (event.target.value === "") return;
+        state.wavelength = Math.round(Math.max(100, Math.min(850, Number(event.target.value))));
+        resetParticles();
+        updateUI();
+      });
+      brightnessInput.addEventListener("input", event => {
+        state.brightness = Number(event.target.value);
+        resetParticles();
+        updateUI();
+      });
+
+      document.querySelectorAll("[data-action]").forEach(button => {
+        button.addEventListener("click", () => {
+          const type = button.dataset.chart;
+          const action = button.dataset.action;
+          const measurement = state.measurements[type];
+          if (action === "start") {
+            const run = { color: runColors[measurement.runs.length % runColors.length], points: [] };
+            measurement.runs.push(run);
+            measurement.current = run;
+            measurement.active = true;
+            recordActivePoint();
+          } else if (action === "stop") {
+            measurement.active = false;
+            measurement.current = null;
+          } else {
+            measurement.active = false;
+            measurement.current = null;
+            measurement.runs = [];
+          }
+          syncMeasurementUI(type);
+          drawAllCharts();
+        });
+      });
+
+      function syncMeasurementUI(type) {
+        const measurement = state.measurements[type];
+        const stateEl = el(`${type}State`);
+        stateEl.textContent = measurement.active ? `測定中 · 系列 ${measurement.runs.length}` : (measurement.runs.length ? `測定終了 · ${measurement.runs.length}系列` : "待機中");
+        stateEl.classList.toggle("live", measurement.active);
+        document.querySelector(`[data-chart="${type}"][data-action="start"]`).disabled = measurement.active;
+        document.querySelector(`[data-chart="${type}"][data-action="stop"]`).disabled = !measurement.active;
+        el(`${type}Legend`).innerHTML = measurement.runs.map((run, i) => `<span class="legend-item"><i class="legend-dot" style="background:${run.color}"></i>測定 ${i+1}（${run.points.length}点）</span>`).join("");
+      }
+
+      function niceTicks(min, max, count) {
+        const ticks = [];
+        for (let i = 0; i <= count; i++) ticks.push(min + (max-min)*i/count);
+        return ticks;
+      }
+
+      function drawChart(canvas, config, measurement, livePoint) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.round(rect.width * dpr));
+        canvas.height = Math.max(1, Math.round(rect.height * dpr));
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        const w = rect.width, h = rect.height;
+        const pad = { left: 62, right: 18, top: 18, bottom: 49 };
+        const pw = w-pad.left-pad.right, ph = h-pad.top-pad.bottom;
+        const xMap = x => pad.left + (x-config.xMin)/(config.xMax-config.xMin)*pw;
+        const yMap = y => pad.top + ph - (y-config.yMin)/(config.yMax-config.yMin)*ph;
+        const styles = getComputedStyle(document.documentElement);
+        const ink = styles.getPropertyValue("--ink").trim(), muted = styles.getPropertyValue("--muted").trim();
+        ctx.clearRect(0,0,w,h);
+        ctx.fillStyle = "rgba(255,253,250,.64)"; ctx.fillRect(pad.left,pad.top,pw,ph);
+        ctx.font = "11px " + getComputedStyle(document.body).fontFamily;
+        ctx.textAlign = "center"; ctx.textBaseline = "top";
+        config.xTicks.forEach(v => {
+          const x=xMap(v); ctx.strokeStyle="rgba(25,49,59,.11)"; ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(x,pad.top); ctx.lineTo(x,pad.top+ph); ctx.stroke();
+          ctx.fillStyle=muted; ctx.fillText(config.xFormat(v),x,pad.top+ph+8);
+        });
+        ctx.textAlign="right"; ctx.textBaseline="middle";
+        config.yTicks.forEach(v => {
+          const y=yMap(v); ctx.strokeStyle="rgba(25,49,59,.11)"; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(pad.left+pw,y); ctx.stroke();
+          ctx.fillStyle=muted; ctx.fillText(config.yFormat(v),pad.left-9,y);
+        });
+        ctx.strokeStyle=ink; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(pad.left,pad.top); ctx.lineTo(pad.left,pad.top+ph); ctx.lineTo(pad.left+pw,pad.top+ph); ctx.stroke();
+        ctx.fillStyle=ink; ctx.font="600 12px " + getComputedStyle(document.body).fontFamily; ctx.textAlign="center"; ctx.textBaseline="bottom";
+        ctx.fillText(config.xLabel,pad.left+pw/2,h-2);
+        ctx.save(); ctx.translate(14,pad.top+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(config.yLabel,0,0); ctx.restore();
+        measurement.runs.forEach(run => {
+          run.points.forEach(point => drawPoint(ctx,xMap(point.x),yMap(point.y),run.color,4.2));
+        });
+        if (livePoint) {
+          drawPoint(ctx,xMap(livePoint.x),yMap(livePoint.y),"#19313b",7.5,true);
+          drawPoint(ctx,xMap(livePoint.x),yMap(livePoint.y),"#f2c756",4.2);
+        }
+        if (!measurement.runs.length) {
+          ctx.fillStyle=muted; ctx.font="12px " + getComputedStyle(document.body).fontFamily; ctx.textAlign="center"; ctx.textBaseline="middle";
+          ctx.fillText("「測定開始」を押して設定値を動かしてください",pad.left+pw/2,pad.top+ph/2);
+        }
+      }
+
+      function drawPoint(ctx,x,y,color,r,outline=false) {
+        ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+        if (outline) { ctx.strokeStyle="rgba(255,255,255,.92)"; ctx.lineWidth=2; ctx.stroke(); }
+      }
+
+      function drawAllCharts() {
+        const p=physics();
+        drawChart(el("ivChart"), {
+          xMin:-8,xMax:8,yMin:0,yMax:8.5,
+          xTicks:niceTicks(-8,8,8),yTicks:niceTicks(0,8,4),
+          xFormat:v=>String(v),yFormat:v=>v.toFixed(0),xLabel:"極板間電圧  V（V）",yLabel:"電流  I（µA）"
+        },state.measurements.iv,{x:state.voltage,y:p.current});
+        drawChart(el("keChart"), {
+          xMin:.3,xMax:3.05,yMin:0,yMax:10.5,
+          xTicks:niceTicks(.5,3,5),yTicks:niceTicks(0,10,5),
+          xFormat:v=>v.toFixed(1),yFormat:v=>v.toFixed(0),xLabel:"光の振動数  ν（×10¹⁵ Hz）",yLabel:"最大運動エネルギー  Kmax（eV）"
+        },state.measurements.ke,{x:p.frequency/1e15,y:p.kinetic});
+        syncMeasurementUI("iv"); syncMeasurementUI("ke");
+      }
+
+      function createElectron() {
+        const p = physics();
+        if (p.kinetic <= 0) return;
+        const node = document.createElementNS("http://www.w3.org/2000/svg","g");
+        const halo = document.createElementNS("http://www.w3.org/2000/svg","circle");
+        const core = document.createElementNS("http://www.w3.org/2000/svg","circle");
+        const initialEnergy = p.kinetic * Math.random();
+        const directionCosine = 0.65 + 0.35 * Math.random();
+        const longitudinalEnergy = initialEnergy * directionCosine * directionCosine;
+        const speedScale = 425;
+        halo.setAttribute("r","8"); halo.setAttribute("fill","#4b70e1"); halo.setAttribute("opacity",".14");
+        core.setAttribute("r","4"); core.setAttribute("fill","#3f72d8"); core.setAttribute("filter","url(#glow)");
+        node.dataset.energy = initialEnergy.toFixed(4);
+        node.dataset.longitudinalEnergy = longitudinalEnergy.toFixed(4);
+        node.append(halo,core); electronsGroup.appendChild(node);
+        particles.push({
+          node,
+          x: 240,
+          y: 174+Math.random()*96,
+          age: 0,
+          vx: speedScale * Math.sqrt(longitudinalEnergy),
+          vy: (Math.random() < 0.5 ? -1 : 1) * speedScale * Math.sqrt(initialEnergy * (1-directionCosine*directionCosine)) * 0.18,
+          wobble: Math.random()*6.28,
+          passedCollector: false,
+          collected: false
+        });
+      }
+
+      function animate(now) {
+        const dt=Math.min(.04,(now-lastFrame)/1000); lastFrame=now;
+        const p=physics();
+        if (p.kinetic>0 && state.brightness>0) {
+          spawnAccumulator += dt * (2.2 + Math.min(6,p.kinetic)) * state.brightness / 100;
+          while (spawnAccumulator>1 && particles.length<22) { createElectron(); spawnAccumulator-=1; }
+        }
+        const speedScale = 425;
+        const plateDistance = 450;
+        const acceleration = speedScale * speedScale * state.voltage / (2 * plateDistance);
+        particles=particles.filter(part => {
+          part.age+=dt;
+          part.vx += acceleration * dt;
+          part.x += part.vx * dt;
+          part.y += part.vy * dt + Math.sin(part.age*5+part.wobble)*dt*3;
+          if (!part.passedCollector && part.x >= 690) {
+            part.passedCollector = true;
+            part.collected = part.y >= 154 && part.y <= 291;
+          }
+          part.node.setAttribute("transform",`translate(${part.x.toFixed(1)} ${part.y.toFixed(1)})`);
+          const alive=!part.collected && part.x>228 && part.x<785 && p.kinetic>0;
+          if (!alive) part.node.remove();
+          return alive;
+        });
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener("resize", drawAllCharts);
+      updateUI(false);
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
